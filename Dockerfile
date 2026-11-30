@@ -31,4 +31,4 @@ RUN pip install --no-cache-dir -r requirements.txt
 
 COPY . .
 
-CMD ["xvfb-run", "-a", "--server-args=-screen 0 1366x768x24", "python", "scheduler.py"]
+CMD ["sh", "-c", "rm -f /tmp/.X99-lock && Xvfb :99 -screen 0 1366x768x24 -nolisten tcp >/dev/null 2>&1 & export DISPLAY=:99 && exec python scheduler.py"]
