@@ -30,7 +30,7 @@ def scheduled_job() -> None:
 
 def main() -> None:
     config = AppConfig.from_env()
-    setup_logging(config.logs_dir, filename="scheduler.log", retention_days=config.log_retention_days)
+    setup_logging(config.logs_dir, filename="presensi.log", retention_days=config.log_retention_days)
 
     tz = ZoneInfo(config.timezone)
     scheduler = BlockingScheduler(timezone=tz)

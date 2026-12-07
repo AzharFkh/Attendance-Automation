@@ -8,7 +8,7 @@ from pathlib import Path
 logger = logging.getLogger(__name__)
 
 
-def cleanup_old_logs(logs_dir: Path, retention_days: int = 4) -> int:
+def cleanup_old_logs(logs_dir: Path, retention_days: int = 10) -> int:
     """Delete log and screenshot files in logs_dir older than retention_days."""
     if retention_days < 0 or not logs_dir.exists():
         return 0
@@ -30,7 +30,7 @@ def cleanup_old_logs(logs_dir: Path, retention_days: int = 4) -> int:
     return removed
 
 
-def setup_logging(logs_dir: Path, filename: str = "presensi.log", retention_days: int = 4) -> None:
+def setup_logging(logs_dir: Path, filename: str = "presensi.log", retention_days: int = 10) -> None:
     """Configure console + daily rotating file logging and prune old log files."""
     logs_dir.mkdir(parents=True, exist_ok=True)
     log_path = logs_dir / filename
