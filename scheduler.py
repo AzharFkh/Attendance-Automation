@@ -3,13 +3,14 @@ from __future__ import annotations
 import logging
 import signal
 import sys
+from datetime import datetime
 from zoneinfo import ZoneInfo
 
 from apscheduler.schedulers.blocking import BlockingScheduler
 from apscheduler.triggers.cron import CronTrigger
 
 from src.config import AppConfig
-from src.data_loader import is_workday, today_in_timezone
+from src.data_loader import is_workday, load_attendance_for_date, today_in_timezone
 from src.logging_setup import cleanup_old_logs, setup_logging
 from src.presensi_bot import run_attendance
 
@@ -28,11 +29,30 @@ def scheduled_job() -> None:
     run_attendance(config, target_date=target_date)
 
 
+def should_run_startup_catchup(now: datetime, schedule_hour: int, schedule_minute: int) -> bool:
+    """Return True if today is a workday and current time has passed the scheduled run time."""
+    if not is_workday(now.date()):
+        return False
+    return (now.hour, now.minute) >= (schedule_hour, schedule_minute)
+
+
 def main() -> None:
     config = AppConfig.from_env()
     setup_logging(config.logs_dir, filename="presensi.log", retention_days=config.log_retention_days)
 
     tz = ZoneInfo(config.timezone)
+    now_tz = datetime.now(tz)
+
+    if should_run_startup_catchup(now_tz, config.schedule_hour, config.schedule_minute):
+        if load_attendance_for_date(config.data_file, now_tz.date()) is not None:
+            logger.info(
+                "Container menyala melewati jadwal %02d:%02d (%s). Menjalankan catch-up presensi hari ini...",
+                config.schedule_hour,
+                config.schedule_minute,
+                now_tz.strftime("%Y-%m-%d %H:%M"),
+            )
+            scheduled_job()
+
     scheduler = BlockingScheduler(timezone=tz)
     trigger = CronTrigger(
         day_of_week="mon-fri",
@@ -46,7 +66,7 @@ def main() -> None:
         id="maganghub_presensi",
         max_instances=1,
         coalesce=True,
-        misfire_grace_time=1800,
+        misfire_grace_time=10800,
     )
 
     def _shutdown(signum, _frame) -> None:
@@ -58,11 +78,12 @@ def main() -> None:
     signal.signal(signal.SIGTERM, _shutdown)
 
     logger.info(
-        "Scheduler aktif: Senin-Jumat pukul %02d:%02d (%s). DRY_RUN=%s",
+        "Scheduler aktif: Senin-Jumat pukul %02d:%02d (%s). DRY_RUN=%s | Next run: %s",
         config.schedule_hour,
         config.schedule_minute,
         config.timezone,
         config.dry_run,
+        trigger.get_next_fire_time(None, datetime.now(tz)),
     )
     scheduler.start()
 
